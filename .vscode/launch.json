@@ -54,6 +54,13 @@
             "console": "integratedTerminal"
         },
         {
+            "name": "run_lql_socialnav",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "./run_lql_socialnav.py",
+            "console": "integratedTerminal"
+        },
+        {
             "name": "run_qsm_socialnav",
             "type": "debugpy",
             "request": "launch",

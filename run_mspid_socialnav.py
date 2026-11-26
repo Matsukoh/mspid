@@ -1,10 +1,10 @@
 import copy
 import datetime
 import importlib
-from pathlib import Path
 import os
 import random
 import shutil
+from pathlib import Path
 
 import gymnasium as gym
 import numpy as np
@@ -23,8 +23,8 @@ from rewacs.envs.utils.action import ActionRot, ActionXY, ActionXYW
 from rewacs.envs.utils.robot import Robot
 from rewacs.envs.utils.transformations import GetRobotFrameObs
 from socialnav.aggregators import GATAggregator
-from socialnav.evaluation import eval_policy
 from socialnav.checkpoints import evaluate_saved_run, save_best_to_wandb
+from socialnav.evaluation import eval_policy
 from socialnav.explorer import ExploerCrowdSim
 from socialnav.models import (
     SocialConditionalMeanVelocityNet,

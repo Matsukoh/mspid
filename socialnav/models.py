@@ -53,6 +53,44 @@ class SocialNoiseConditionedCritic(nn.Module):
         return out1, out2
 
 
+class SocialCritic(nn.Module):
+    def __init__(
+        self,
+        D: int,
+        d: int,
+        h_dims: list[int] = [256],
+        aggregator: nn.Module = None,
+        activation: str = "silu",
+    ):
+        super().__init__()
+        self.aggregator = aggregator
+
+        self.net1 = make_mlp(
+            [D] + h_dims, activation=activation, last_act=True, layer_norm=True
+        )
+        self.final_layer1 = nn.Linear(h_dims[-1], d)
+
+        self.net2 = make_mlp(
+            [D] + h_dims, activation=activation, last_act=True, layer_norm=True
+        )
+        self.final_layer2 = nn.Linear(h_dims[-1], d)
+
+    def forward(self, obs: torch.Tensor, act: torch.Tensor):
+        if self.aggregator is not None:
+            obs = self.aggregator(*obs)
+
+        data = torch.cat([obs, act], -1)
+
+        phi1 = self.net1(data)
+        phi1 = phi1 / (phi1.norm(dim=-1, keepdim=True) + 1e-8)
+        out1 = self.final_layer1(phi1)
+
+        phi2 = self.net2(data)
+        phi2 = phi2 / (phi2.norm(dim=-1, keepdim=True) + 1e-8)
+        out2 = self.final_layer1(phi2)
+        return out1, out2
+
+
 class SocialConditionalMeanVelocityNet(nn.Module):
     def __init__(
         self,

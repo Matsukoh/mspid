@@ -684,6 +684,142 @@ class SocialNCLQLTrainer:
             target_param.data.add_((1 - self.polyak) * param.data)
 
 
+class SocialLQLTrainer:
+    def __init__(
+        self,
+        ald: nn.Module,
+        critic: nn.Module,
+        replay_buffer: torchrl.data.replay_buffers,
+        critic_optimizer: torch.optim.Optimizer,
+        batch_size: int,
+        time_sampler: Literal["uniform", "logit_normal"] = "uniform",
+        unequal_time_ratio: float = 0.75,
+        td_sample_size: int = 10,
+        polyak: float = 0.995,
+        gamma: float = 0.99,
+        device: str = "cpu",
+    ):
+        self.alg_name = "NCLQL"
+        self.ald = ald
+        self.critic = critic
+        self.target_critic = copy.deepcopy(critic)
+        self.replay_buffer = replay_buffer
+        self.critic_optimizer = critic_optimizer
+        self.batch_size = batch_size
+        self.time_sampler = time_sampler
+        self.unequal_time_ratio = unequal_time_ratio
+        self.td_sample_size = td_sample_size
+        self.polyak = polyak
+        self.gamma = torch.as_tensor([gamma])
+
+        self.device = device
+
+    def _sample_times(
+        self, batch_size: int, device: torch.device, dtype: torch.dtype
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        if self.time_sampler == "uniform":
+            times = torch.rand(batch_size, 2, device=device, dtype=dtype)
+        elif self.time_sampler == "logit_normal":
+            normal = torch.randn(batch_size, 2, device=device, dtype=dtype)
+            times = torch.sigmoid(
+                self.logit_normal_mu + self.logit_normal_sigma * normal
+            )
+        else:
+            raise ValueError(f"Unknown time_sampler: {self.time_sampler}")
+
+        r, t = torch.sort(times, dim=-1).values.unbind(dim=-1)
+
+        # Include r=t samples so that the boundary identity u(x_t,t,t)=v_t
+        # is explicitly trained.
+        equal_mask = torch.rand(batch_size, device=device) > self.unequal_time_ratio
+        r = torch.where(equal_mask, t, r)
+        return r, t
+
+    def update(self):
+        sample = self.replay_buffer.sample(self.batch_size)
+        r_obs, next_r_obs, h_obs, next_h_obs, act, rwd, done = list(sample.values())
+        # rwd *= 0.2
+        with torch.no_grad():
+            # next_act_target = self.actor.sample(
+            #     next_obs.to(self.device), shape=(self.batch_size, self.ald.act_dim)
+            # )
+
+            next_r_obs_repeated = next_r_obs.repeat_interleave(
+                self.td_sample_size, dim=0
+            ).to(self.device)
+
+            next_h_obs_repeated = next_h_obs.repeat_interleave(
+                self.td_sample_size, dim=0
+            ).to(self.device)
+
+            next_act_target = self.ald.sample(
+                (
+                    next_r_obs_repeated,
+                    next_h_obs_repeated,
+                ),
+                shape=(self.batch_size * self.td_sample_size, self.ald.act_dim),
+            )
+
+            Q_target_1, Q_target_2 = self.target_critic(
+                (
+                    next_r_obs_repeated,
+                    next_h_obs_repeated,
+                ),
+                next_act_target,
+            )
+            Q_target_min = torch.min(
+                torch.cat(
+                    (
+                        Q_target_1.view(self.batch_size, self.td_sample_size, 1).mean(
+                            dim=1
+                        ),
+                        Q_target_2.view(self.batch_size, self.td_sample_size, 1).mean(
+                            dim=1
+                        ),
+                    ),
+                    1,
+                ),
+                dim=1,
+            )[0].unsqueeze(-1)
+
+            Q_target = rwd.to(self.device) + (
+                self.gamma.to(self.device) * Q_target_min
+            ) * (1 - done).to(self.device)
+
+        Q1, Q2 = self.critic(
+            (
+                r_obs.to(self.device),
+                h_obs.to(self.device),
+            ),
+            act.to(self.device),
+        )
+
+        loss_critic_td = F.mse_loss(Q_target, Q1) + F.mse_loss(Q_target, Q2)
+        # lc_td = loss_critic_td.data.item()
+
+        self.critic_optimizer.zero_grad()
+        loss_critic_td.backward()
+        self.critic_optimizer.step()
+
+        # if data_for_logging is not None:
+        #     data_for_logging[0].log(
+        #         {
+        #             "loss/critic_td": lc_td,
+        #             "loss/critic_t": lc_t,
+        #         },
+        #         step=data_for_logging[1],
+        #     )
+
+        return loss_critic_td.detach()
+
+    def update_target(self):
+        for param, target_param in zip(
+            self.critic.parameters(), self.target_critic.parameters()
+        ):
+            target_param.data.mul_(self.polyak)
+            target_param.data.add_((1 - self.polyak) * param.data)
+
+
 class SocialQSMTrainer:
     """Legacy QSM: fit diffusion output to -M times the mean twin-Q gradient."""
 
