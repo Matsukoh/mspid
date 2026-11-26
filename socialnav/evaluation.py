@@ -1,5 +1,6 @@
 import csv
 import datetime
+import math
 
 import matplotlib.cm as cm
 import matplotlib.colors as mcolors
@@ -21,6 +22,19 @@ def RMSE(Y, YH):
     return np.sqrt(np.square(Y - YH).mean())
 
 
+def rotate_back(rel_xy, theta):
+    cos_t = math.cos(theta)
+    sin_t = math.sin(theta)
+
+    x = rel_xy[0]
+    y = rel_xy[1]
+
+    world_x = cos_t * x - sin_t * y
+    world_y = sin_t * x + cos_t * y
+
+    return torch.tensor([world_x, world_y])
+
+
 def eval_policy(
     eval_env,
     model,
@@ -37,6 +51,7 @@ def eval_policy(
     ax=None,
     output_name=None,
     print_results=False,
+    save_robot_trajs=False,
 ):
     rewards = []
     sum_rewards = 0.0
@@ -63,6 +78,7 @@ def eval_policy(
     min_dist = []
     collision_cases = []
     timeout_cases = []
+    all_robot_trajs = []
     ###############################
 
     for i in tqdm(range(eval_episodes), dynamic_ncols=True):
@@ -77,13 +93,31 @@ def eval_policy(
         )
 
         # robot_obs, human_obs = robot_obs/4., human_obs/4.
-
+        if save_robot_trajs:
+            robot_trajs = []
         while not done:
+            if save_robot_trajs:
+                robot_xy = robot_obs.squeeze(0)[:2].cpu().numpy()
+                world_rel = rotate_back(robot_xy, -np.pi / 2)
+                robot_trajs.append(world_rel)
+
+            # h_pos = humans_obs[:, :2]
+            h_dist = torch.norm(humans_obs[:, :2], keepdim=True, dim=1)
+            h_dist_min = torch.min(h_dist, dim=0)[0]
+            noise_offset = torch.minimum(
+                h_dist_min - torch.ones_like(h_dist_min) * 0.6,
+                torch.ones_like(h_dist_min),
+            )
+            noise = torch.zeros(((1, model.act_dim))) + noise_offset.data.numpy().item()
+            # noise = torch.zeros(((1, model.act_dim))) + 1
+            # print(noise)
+
             action = model.sample(
                 (
                     robot_obs.unsqueeze(0).to(device),
                     humans_obs.unsqueeze(0).to(device),
                 ),
+                # noise=noise,
                 shape=(1, model.act_dim),
             )
             action = action.cpu().data.numpy()[0]
@@ -126,6 +160,8 @@ def eval_policy(
             if isinstance(info, Discomfort):
                 too_close += 1
                 min_dist.append(info.min_dist)
+        if save_robot_trajs:
+            all_robot_trajs.append(robot_trajs)
         if isinstance(info, ReachGoal):
             success += 1
             success_times.append(eval_env.global_time)
@@ -181,6 +217,30 @@ def eval_policy(
         if success_times
         else eval_env.time_limit
     )
+
+    if save_robot_trajs:
+        fig, ax = plt.subplots(figsize=(7, 7))
+        ax.set_xlim(-7, 7)
+        ax.set_ylim(-10, 2)
+        ax.set_xlabel("x(m)")
+        ax.set_ylabel("y(m)")
+
+        alpha = max(0.05, min(1.0, 1.0 / math.log(eval_episodes + 1)))
+
+        for traj in all_robot_trajs:
+            xs = [p[0] for p in traj]
+            ys = [p[1] for p in traj]
+            ax.plot(xs, ys, color="blue", alpha=alpha)
+
+        # スタート・ゴールも描く
+        ax.scatter(0, -8.0, marker="o", s=100, label="Start")
+        ax.scatter(0, 0.0, marker="*", s=150, label="Goal")
+
+        ax.legend()
+
+        plt.savefig(output_name + "_trajs.pdf")
+
+        plt.close()
 
     if print_results:
         print("\n")

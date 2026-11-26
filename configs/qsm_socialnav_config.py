@@ -81,6 +81,7 @@ class EvaluationConfig(ConfigBase):
     val_render: bool = False
     render: bool = False
     render_type: str = "video"
+    save_robot_trajs: bool = False
 
 
 class ModelConfig(ConfigBase):

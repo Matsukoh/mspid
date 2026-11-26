@@ -222,9 +222,11 @@ def build_evaluation_policy(cfg, checkpoint, device):
             q_grad_norm=cfg.model.q_grad_norm,
         ).to(device)
     else:
-        policy_class = {"MSPID": MeanFlowPolicy, "MSPID-RMFlow": RMFlowPolicy}[
-            cfg.train.training_alg
-        ]
+        policy_class = {
+            "MSPID": MeanFlowPolicy,
+            "MSPID-BI": MeanFlowPolicy,
+            "MSPID-RMFlow": RMFlowPolicy,
+        }[cfg.train.training_alg]
         vnet = SocialConditionalMeanVelocityNet(
             obs_dim=cfg.model.projection_dim,
             act_dim=cfg.env.act_dim,
@@ -294,6 +296,7 @@ def evaluate_saved_run(cli_cfg, config_type, define_env, seed_all, default_devic
         path=str(render_path),
         print_results=True,
         output_name=str(output / "results"),
+        save_robot_trajs=cfg.eval.save_robot_trajs,
     )
     result = {
         "checkpoint": str(path),
