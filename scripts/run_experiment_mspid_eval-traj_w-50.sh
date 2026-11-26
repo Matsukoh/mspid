@@ -1,0 +1,5 @@
+uv run run_mspid_socialnav_fixed.py --eval.run-path wandb/mspid_square-30_w-50/1 --env.test-size 50 --sim.test-scenario square_crossing --sim.human-num 30 --eval.save-robot-trajs
+uv run run_mspid_socialnav_fixed.py --eval.run-path wandb/mspid_square-30_w-50/2 --env.test-size 50 --sim.test-scenario square_crossing --sim.human-num 30 --eval.save-robot-trajs
+uv run run_mspid_socialnav_fixed.py --eval.run-path wandb/mspid_square-30_w-50/3 --env.test-size 50 --sim.test-scenario square_crossing --sim.human-num 30 --eval.save-robot-trajs
+uv run run_mspid_socialnav_fixed.py --eval.run-path wandb/mspid_square-30_w-50/4 --env.test-size 50 --sim.test-scenario square_crossing --sim.human-num 30 --eval.save-robot-trajs
+uv run run_mspid_socialnav_fixed.py --eval.run-path wandb/mspid_square-30_w-50/5 --env.test-size 50 --sim.test-scenario square_crossing --sim.human-num 30 --eval.save-robot-trajs
