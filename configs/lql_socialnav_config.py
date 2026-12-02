@@ -100,7 +100,7 @@ class TrainConfig(ConfigBase):
     batch_size: int = 256
     buffer_capacity: int = 1000000
     polyak: float = 0.995
-    td_sample_size: int = 10
+    td_sample_size: int = 1
     training_alg: str = "LQL"
 
 
