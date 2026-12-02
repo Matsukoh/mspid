@@ -1,0 +1,11 @@
+# Paths are relative to this manifest, not the current working directory.
+models:
+  - label: nclql
+    algorithm: nclql
+    run_path: ../wandb/nclql/1
+  - label: mspid
+    algorithm: mspid
+    run_path: ../wandb/mspid_w-50/1
+  - label: qsm
+    algorithm: qsm
+    run_path: ../wandb/qsm/1

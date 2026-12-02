@@ -1,0 +1,16 @@
+# Each path is one independently trained checkpoint. Folder names are unrestricted.
+# Paths are relative to this file. Groups may have different numbers of runs.
+groups:
+  - algorithm: nclql
+    runs:
+      - ../wandb/nclql/1
+      - ../wandb/nclql/2
+  - algorithm: mspid
+    runs:
+      - ../wandb/mspid_w-50/1
+      - ../wandb/mspid_w-50/2
+      - ../wandb/mspid_w-50/3
+  - algorithm: qsm
+    runs:
+      - ../wandb/qsm/1
+      - ../wandb/qsm/2

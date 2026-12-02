@@ -150,10 +150,11 @@ def load_weights(model, state_dict):
 
 def build_evaluation_policy(cfg, checkpoint, device):
     from flow.models import MeanFlowPolicy, RMFlowPolicy
-    from nclql.models import AnnealedLangevinDynamics
+    from nclql.models import AnnealedLangevinDynamics, SimpleAnnealedLangevinDynamics
     from socialnav.aggregators import GATAggregator
     from socialnav.models import (
         SocialConditionalMeanVelocityNet,
+        SocialCritic,
         SocialNoiseConditionedCritic,
     )
 
@@ -212,6 +213,24 @@ def build_evaluation_policy(cfg, checkpoint, device):
         ).to(device)
         load_weights(critic, checkpoint["critic_state_dict"])
         policy = AnnealedLangevinDynamics(
+            model=critic,
+            L=cfg.model.L,
+            T=cfg.model.T,
+            w=cfg.model.w,
+            act_dim=cfg.env.act_dim,
+            act_max=cfg.env.action_space_high,
+            act_min=cfg.env.action_space_low,
+            q_grad_norm=cfg.model.q_grad_norm,
+        ).to(device)
+    elif cfg.train.training_alg == "LQL":
+        critic = SocialCritic(
+            cfg.model.projection_dim + cfg.env.act_dim,
+            1,
+            h_dims=cfg.model.h_dims,
+            aggregator=aggregator,
+        ).to(device)
+        load_weights(critic, checkpoint["critic_state_dict"])
+        policy = SimpleAnnealedLangevinDynamics(
             model=critic,
             L=cfg.model.L,
             T=cfg.model.T,
