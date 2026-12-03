@@ -1,0 +1,19 @@
+# Paths are relative to this YAML file. Each run is a separate trained weight.
+groups:
+  - algorithm: nclql
+    runs:
+      - ../wandb/nclql/1
+      - ../wandb/nclql/2
+  # Compare the same weights with the cached implementation.
+  - algorithm: nclql-fast
+    runs:
+      - ../wandb/nclql/1
+      - ../wandb/nclql/2
+  - algorithm: mspid
+    runs:
+      - ../wandb/mspid_w-50/1
+      - ../wandb/mspid_w-50/2
+  - algorithm: qsm
+    runs:
+      - ../wandb/qsm/1
+      - ../wandb/qsm/2
